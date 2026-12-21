@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
@@ -357,18 +358,59 @@ fun DrawableImage(
     modifier: Modifier = Modifier
 ) {
     val bitmap = remember(drawable) { drawable.toBitmap().asImageBitmap() }
-    val colorFilter = remember(iconTheme) {
-        when (iconTheme) {
-            IconThemeOption.DEFAULT -> null
-            IconThemeOption.MONOCHROME -> ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
-            IconThemeOption.DARK_GLASS -> ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.35f) })
+
+    if (iconTheme == IconThemeOption.DARK_GLASS) {
+        val glassFilter = remember {
+            val matrix = ColorMatrix().apply { setToSaturation(0f) }
+            ColorFilter.colorMatrix(matrix)
         }
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = modifier
+                .background(
+                    brush = androidx.compose.ui.graphics.Brush.linearGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.28f),
+                            Color.White.copy(alpha = 0.10f)
+                        )
+                    )
+                )
+                .border(
+                    width = 1.dp,
+                    brush = androidx.compose.ui.graphics.Brush.linearGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.65f),
+                            Color.White.copy(alpha = 0.12f),
+                            Color.White.copy(alpha = 0.35f)
+                        )
+                    ),
+                    shape = RoundedCornerShape(18.dp)
+                )
+                .padding(6.dp)
+        ) {
+            Image(
+                bitmap = bitmap,
+                contentDescription = null,
+                colorFilter = glassFilter,
+                alpha = 0.90f,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    } else {
+        val colorFilter = remember(iconTheme) {
+            when (iconTheme) {
+                IconThemeOption.DEFAULT -> null
+                IconThemeOption.MONOCHROME -> ColorFilter.colorMatrix(
+                    ColorMatrix().apply { setToSaturation(0f) }
+                )
+                else -> null
+            }
+        }
+        Image(
+            bitmap = bitmap,
+            contentDescription = null,
+            colorFilter = colorFilter,
+            modifier = modifier
+        )
     }
-    Image(
-        bitmap = bitmap,
-        contentDescription = null,
-        colorFilter = colorFilter,
-        alpha = if (iconTheme == IconThemeOption.DARK_GLASS) 0.85f else 1f,
-        modifier = modifier
-    )
 }
