@@ -32,8 +32,16 @@ fun DrawerSettingsScreen(
     onModeSelected: (DrawerMode) -> Unit,
     selectedShape: IconShapeOption,
     onShapeSelected: (IconShapeOption) -> Unit,
+    selectedTheme: IconThemeOption,
+    onThemeSelected: (IconThemeOption) -> Unit,
     iconSizeDp: Float,
     onIconSizeChange: (Float) -> Unit,
+    showLabels: Boolean,
+    onShowLabelsChange: (Boolean) -> Unit,
+    labelSizeSp: Float,
+    onLabelSizeChange: (Float) -> Unit,
+    hapticsEnabled: Boolean,
+    onHapticsChange: (Boolean) -> Unit,
     hiddenApps: List<AppItem>,
     onUnhideApp: (AppItem) -> Unit,
     onBack: () -> Unit
@@ -95,7 +103,7 @@ fun DrawerSettingsScreen(
                 }
             }
 
-            // 2. Icon Shape & Size
+            // 2. Icon Theme, Shape & Size
             item {
                 Column(
                     modifier = Modifier
@@ -105,6 +113,34 @@ fun DrawerSettingsScreen(
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
+                    Text(
+                        text = "Icon theme",
+                        color = Color.White,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        IconThemeOption.entries.forEach { theme ->
+                            val isSelected = selectedTheme == theme
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (isSelected) Color.White else Color(0xFF242424))
+                                    .clickable { onThemeSelected(theme) }
+                                    .padding(vertical = 10.dp)
+                            ) {
+                                Text(
+                                    text = theme.label,
+                                    color = if (isSelected) Color.Black else Color.White,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
+                    }
+
                     Text(
                         text = "Icon shape",
                         color = Color.White,
@@ -151,7 +187,63 @@ fun DrawerSettingsScreen(
                 }
             }
 
-            // 3. Hidden Apps Section
+            // 3. Labels & Haptic Feedback
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Color(0xFF141414))
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Show app labels", color = Color.White, fontSize = 15.sp)
+                        Switch(
+                            checked = showLabels,
+                            onCheckedChange = onShowLabelsChange
+                        )
+                    }
+
+                    if (showLabels) {
+                        Text(
+                            text = "Label size: ${labelSizeSp.toInt()} sp",
+                            color = Color.White,
+                            fontSize = 14.sp
+                        )
+                        Slider(
+                            value = labelSizeSp,
+                            onValueChange = onLabelSizeChange,
+                            valueRange = 9f..16f,
+                            colors = SliderDefaults.colors(
+                                thumbColor = Color.White,
+                                activeTrackColor = Color.White,
+                                inactiveTrackColor = Color(0xFF333333)
+                            )
+                        )
+                    }
+
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Haptic feedback", color = Color.White, fontSize = 15.sp)
+                        Switch(
+                            checked = hapticsEnabled,
+                            onCheckedChange = onHapticsChange
+                        )
+                    }
+                }
+            }
+
+            // 4. Hidden Apps Section
             item {
                 Text(
                     text = "Hidden apps (${hiddenApps.size})",
@@ -181,6 +273,7 @@ fun DrawerSettingsScreen(
                     ) {
                         DrawableImage(
                             drawable = app.icon,
+                            iconTheme = selectedTheme,
                             modifier = Modifier
                                 .size(38.dp)
                                 .clip(RoundedCornerShape(selectedShape.cornerRadiusDp.dp))
