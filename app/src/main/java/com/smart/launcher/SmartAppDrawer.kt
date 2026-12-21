@@ -1,9 +1,12 @@
 package com.smart.launcher
 
+import android.content.Intent
 import android.graphics.drawable.Drawable
+import android.net.Uri
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -32,6 +35,8 @@ import androidx.core.graphics.drawable.toBitmap
 fun SmartAppDrawer(
     apps: List<AppItem>,
     drawerMode: DrawerMode,
+    iconShape: IconShapeOption,
+    iconSizeDp: Float,
     onOpenSettings: () -> Unit,
     onAppLongClick: (AppItem) -> Unit
 ) {
@@ -50,16 +55,39 @@ fun SmartAppDrawer(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(Color(0xE6000000)) // Translucent dark glass overlay
     ) {
-        if (drawerMode == DrawerMode.SMART_BETA) {
-            // 2-Column Smart Category Grid
+        if (filteredApps.isEmpty() && searchQuery.isNotBlank()) {
+            // Smart Search Fallback: Google Search button
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.fillMaxSize()
+            ) {
+                Surface(
+                    color = Color(0xFF1F1F1F),
+                    shape = RoundedCornerShape(24.dp),
+                    modifier = Modifier
+                        .clickable {
+                            val url = "https://www.google.com/search?q=${Uri.encode(searchQuery)}"
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                        }
+                        .padding(horizontal = 24.dp, vertical = 14.dp)
+                ) {
+                    Text(
+                        text = "Search \"$searchQuery\" on Google",
+                        color = Color.White,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+        } else if (drawerMode == DrawerMode.SMART_BETA) {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
                 contentPadding = PaddingValues(
                     start = 12.dp,
                     end = 12.dp,
-                    top = 16.dp,
+                    top = 24.dp,
                     bottom = 96.dp
                 ),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -70,19 +98,20 @@ fun SmartAppDrawer(
                     CategoryCard(
                         title = categoryName,
                         apps = categoryApps,
+                        iconShape = iconShape,
+                        iconSizeDp = iconSizeDp,
                         onAppClick = { pkg -> launchApp(context, pkg) },
                         onAppLongClick = onAppLongClick
                     )
                 }
             }
         } else {
-            // Default Alphabetical 4-Column Grid
             LazyVerticalGrid(
                 columns = GridCells.Fixed(4),
                 contentPadding = PaddingValues(
                     start = 16.dp,
                     end = 16.dp,
-                    top = 24.dp,
+                    top = 28.dp,
                     bottom = 96.dp
                 ),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -92,6 +121,8 @@ fun SmartAppDrawer(
                 items(filteredApps, key = { it.packageName }) { app ->
                     DefaultAppGridItem(
                         app = app,
+                        iconShape = iconShape,
+                        iconSizeDp = iconSizeDp,
                         onClick = { launchApp(context, app.packageName) },
                         onLongClick = { onAppLongClick(app) }
                     )
@@ -122,7 +153,7 @@ fun SmartAppDrawer(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
                     placeholder = {
-                        Text("Search", color = Color.White.copy(alpha = 0.6f))
+                        Text("Search apps or web...", color = Color.White.copy(alpha = 0.6f))
                     },
                     singleLine = true,
                     colors = TextFieldDefaults.colors(
@@ -151,6 +182,8 @@ fun SmartAppDrawer(
 @Composable
 private fun DefaultAppGridItem(
     app: AppItem,
+    iconShape: IconShapeOption,
+    iconSizeDp: Float,
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
@@ -168,8 +201,8 @@ private fun DefaultAppGridItem(
         DrawableImage(
             drawable = app.icon,
             modifier = Modifier
-                .size(50.dp)
-                .clip(RoundedCornerShape(14.dp))
+                .size(iconSizeDp.dp)
+                .clip(RoundedCornerShape(iconShape.cornerRadiusDp.dp))
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
@@ -187,6 +220,8 @@ private fun DefaultAppGridItem(
 fun CategoryCard(
     title: String,
     apps: List<AppItem>,
+    iconShape: IconShapeOption,
+    iconSizeDp: Float,
     onAppClick: (String) -> Unit,
     onAppLongClick: (AppItem) -> Unit
 ) {
@@ -215,14 +250,14 @@ fun CategoryCard(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.weight(1f)
             ) {
-                AppSlot(apps.getOrNull(0), Modifier.weight(1f), onAppClick, onAppLongClick)
-                AppSlot(apps.getOrNull(1), Modifier.weight(1f), onAppClick, onAppLongClick)
+                AppSlot(apps.getOrNull(0), iconShape, iconSizeDp, Modifier.weight(1f), onAppClick, onAppLongClick)
+                AppSlot(apps.getOrNull(1), iconShape, iconSizeDp, Modifier.weight(1f), onAppClick, onAppLongClick)
             }
             Row(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.weight(1f)
             ) {
-                AppSlot(apps.getOrNull(2), Modifier.weight(1f), onAppClick, onAppLongClick)
+                AppSlot(apps.getOrNull(2), iconShape, iconSizeDp, Modifier.weight(1f), onAppClick, onAppLongClick)
 
                 if (apps.size > 4) {
                     MiniGridSlot(
@@ -230,7 +265,7 @@ fun CategoryCard(
                         modifier = Modifier.weight(1f)
                     )
                 } else {
-                    AppSlot(apps.getOrNull(3), Modifier.weight(1f), onAppClick, onAppLongClick)
+                    AppSlot(apps.getOrNull(3), iconShape, iconSizeDp, Modifier.weight(1f), onAppClick, onAppLongClick)
                 }
             }
         }
@@ -241,6 +276,8 @@ fun CategoryCard(
 @Composable
 fun AppSlot(
     app: AppItem?,
+    iconShape: IconShapeOption,
+    iconSizeDp: Float,
     modifier: Modifier = Modifier,
     onAppClick: (String) -> Unit,
     onAppLongClick: (AppItem) -> Unit
@@ -249,7 +286,7 @@ fun AppSlot(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .fillMaxSize()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(iconShape.cornerRadiusDp.dp))
             .background(if (app != null) Color(0xFF2B2B2B) else Color.Transparent)
             .combinedClickable(
                 enabled = app != null,
@@ -258,7 +295,12 @@ fun AppSlot(
             )
     ) {
         app?.let {
-            DrawableImage(drawable = it.icon, modifier = Modifier.size(44.dp))
+            DrawableImage(
+                drawable = it.icon,
+                modifier = Modifier
+                    .size((iconSizeDp * 0.9f).dp)
+                    .clip(RoundedCornerShape(iconShape.cornerRadiusDp.dp))
+            )
         }
     }
 }
