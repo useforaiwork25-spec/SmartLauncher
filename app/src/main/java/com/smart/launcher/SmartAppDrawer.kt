@@ -22,8 +22,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -36,16 +40,22 @@ fun SmartAppDrawer(
     apps: List<AppItem>,
     drawerMode: DrawerMode,
     iconShape: IconShapeOption,
+    iconTheme: IconThemeOption,
     iconSizeDp: Float,
+    showLabels: Boolean,
+    labelSizeSp: Float,
+    hapticsEnabled: Boolean,
+    labelProvider: (AppItem) -> String,
     onOpenSettings: () -> Unit,
     onAppLongClick: (AppItem) -> Unit
 ) {
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     var searchQuery by remember { mutableStateOf("") }
 
     val filteredApps = remember(apps, searchQuery) {
         if (searchQuery.isBlank()) apps
-        else apps.filter { it.label.contains(searchQuery, ignoreCase = true) }
+        else apps.filter { labelProvider(it).contains(searchQuery, ignoreCase = true) }
     }
 
     val groupedApps = remember(filteredApps) {
@@ -55,10 +65,9 @@ fun SmartAppDrawer(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xE6000000)) // Translucent dark glass overlay
+            .background(Color(0xE6000000))
     ) {
         if (filteredApps.isEmpty() && searchQuery.isNotBlank()) {
-            // Smart Search Fallback: Google Search button
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier.fillMaxSize()
@@ -68,6 +77,7 @@ fun SmartAppDrawer(
                     shape = RoundedCornerShape(24.dp),
                     modifier = Modifier
                         .clickable {
+                            if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             val url = "https://www.google.com/search?q=${Uri.encode(searchQuery)}"
                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                         }
@@ -84,12 +94,7 @@ fun SmartAppDrawer(
         } else if (drawerMode == DrawerMode.SMART_BETA) {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
-                contentPadding = PaddingValues(
-                    start = 12.dp,
-                    end = 12.dp,
-                    top = 24.dp,
-                    bottom = 96.dp
-                ),
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 24.dp, bottom = 96.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxSize()
@@ -99,21 +104,23 @@ fun SmartAppDrawer(
                         title = categoryName,
                         apps = categoryApps,
                         iconShape = iconShape,
+                        iconTheme = iconTheme,
                         iconSizeDp = iconSizeDp,
-                        onAppClick = { pkg -> launchApp(context, pkg) },
-                        onAppLongClick = onAppLongClick
+                        onAppClick = { pkg ->
+                            if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            launchApp(context, pkg)
+                        },
+                        onAppLongClick = { app ->
+                            if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onAppLongClick(app)
+                        }
                     )
                 }
             }
         } else {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(4),
-                contentPadding = PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = 28.dp,
-                    bottom = 96.dp
-                ),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 28.dp, bottom = 96.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
                 modifier = Modifier.fillMaxSize()
@@ -121,16 +128,26 @@ fun SmartAppDrawer(
                 items(filteredApps, key = { it.packageName }) { app ->
                     DefaultAppGridItem(
                         app = app,
+                        displayLabel = labelProvider(app),
                         iconShape = iconShape,
+                        iconTheme = iconTheme,
                         iconSizeDp = iconSizeDp,
-                        onClick = { launchApp(context, app.packageName) },
-                        onLongClick = { onAppLongClick(app) }
+                        showLabels = showLabels,
+                        labelSizeSp = labelSizeSp,
+                        onClick = {
+                            if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            launchApp(context, app.packageName)
+                        },
+                        onLongClick = {
+                            if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onAppLongClick(app)
+                        }
                     )
                 }
             }
         }
 
-        // Bottom Pinned Search Bar
+        // Bottom Search Bar
         Surface(
             color = Color(0xFF1A1A1A),
             shape = RoundedCornerShape(32.dp),
@@ -152,9 +169,7 @@ fun SmartAppDrawer(
                 TextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = {
-                        Text("Search apps or web...", color = Color.White.copy(alpha = 0.6f))
-                    },
+                    placeholder = { Text("Search apps or web...", color = Color.White.copy(alpha = 0.6f)) },
                     singleLine = true,
                     colors = TextFieldDefaults.colors(
                         focusedContainerColor = Color.Transparent,
@@ -166,7 +181,10 @@ fun SmartAppDrawer(
                     ),
                     modifier = Modifier.weight(1f)
                 )
-                IconButton(onClick = onOpenSettings) {
+                IconButton(onClick = {
+                    if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onOpenSettings()
+                }) {
                     Icon(
                         imageVector = Icons.Default.MoreVert,
                         contentDescription = "Settings",
@@ -182,8 +200,12 @@ fun SmartAppDrawer(
 @Composable
 private fun DefaultAppGridItem(
     app: AppItem,
+    displayLabel: String,
     iconShape: IconShapeOption,
+    iconTheme: IconThemeOption,
     iconSizeDp: Float,
+    showLabels: Boolean,
+    labelSizeSp: Float,
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
@@ -192,27 +214,27 @@ private fun DefaultAppGridItem(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = onLongClick
-            )
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(vertical = 4.dp)
     ) {
         DrawableImage(
             drawable = app.icon,
+            iconTheme = iconTheme,
             modifier = Modifier
                 .size(iconSizeDp.dp)
                 .clip(RoundedCornerShape(iconShape.cornerRadiusDp.dp))
         )
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = app.label,
-            color = Color.White,
-            fontSize = 11.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center
-        )
+        if (showLabels) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = displayLabel,
+                color = Color.White,
+                fontSize = labelSizeSp.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center
+            )
+        }
     }
 }
 
@@ -221,6 +243,7 @@ fun CategoryCard(
     title: String,
     apps: List<AppItem>,
     iconShape: IconShapeOption,
+    iconTheme: IconThemeOption,
     iconSizeDp: Float,
     onAppClick: (String) -> Unit,
     onAppLongClick: (AppItem) -> Unit
@@ -242,30 +265,21 @@ fun CategoryCard(
         )
         Spacer(modifier = Modifier.height(12.dp))
 
-        Column(
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.fillMaxSize()
-        ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.weight(1f)
-            ) {
-                AppSlot(apps.getOrNull(0), iconShape, iconSizeDp, Modifier.weight(1f), onAppClick, onAppLongClick)
-                AppSlot(apps.getOrNull(1), iconShape, iconSizeDp, Modifier.weight(1f), onAppClick, onAppLongClick)
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxSize()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
+                AppSlot(apps.getOrNull(0), iconShape, iconTheme, iconSizeDp, Modifier.weight(1f), onAppClick, onAppLongClick)
+                AppSlot(apps.getOrNull(1), iconShape, iconTheme, iconSizeDp, Modifier.weight(1f), onAppClick, onAppLongClick)
             }
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.weight(1f)
-            ) {
-                AppSlot(apps.getOrNull(2), iconShape, iconSizeDp, Modifier.weight(1f), onAppClick, onAppLongClick)
-
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
+                AppSlot(apps.getOrNull(2), iconShape, iconTheme, iconSizeDp, Modifier.weight(1f), onAppClick, onAppLongClick)
                 if (apps.size > 4) {
                     MiniGridSlot(
                         miniApps = apps.subList(3, minOf(7, apps.size)),
+                        iconTheme = iconTheme,
                         modifier = Modifier.weight(1f)
                     )
                 } else {
-                    AppSlot(apps.getOrNull(3), iconShape, iconSizeDp, Modifier.weight(1f), onAppClick, onAppLongClick)
+                    AppSlot(apps.getOrNull(3), iconShape, iconTheme, iconSizeDp, Modifier.weight(1f), onAppClick, onAppLongClick)
                 }
             }
         }
@@ -277,6 +291,7 @@ fun CategoryCard(
 fun AppSlot(
     app: AppItem?,
     iconShape: IconShapeOption,
+    iconTheme: IconThemeOption,
     iconSizeDp: Float,
     modifier: Modifier = Modifier,
     onAppClick: (String) -> Unit,
@@ -297,6 +312,7 @@ fun AppSlot(
         app?.let {
             DrawableImage(
                 drawable = it.icon,
+                iconTheme = iconTheme,
                 modifier = Modifier
                     .size((iconSizeDp * 0.9f).dp)
                     .clip(RoundedCornerShape(iconShape.cornerRadiusDp.dp))
@@ -308,46 +324,51 @@ fun AppSlot(
 @Composable
 fun MiniGridSlot(
     miniApps: List<AppItem>,
+    iconTheme: IconThemeOption,
     modifier: Modifier = Modifier
 ) {
     Column(
         verticalArrangement = Arrangement.spacedBy(4.dp),
-        modifier = modifier
-            .fillMaxSize()
-            .clip(RoundedCornerShape(14.dp))
-            .padding(2.dp)
+        modifier = modifier.fillMaxSize().clip(RoundedCornerShape(14.dp)).padding(2.dp)
     ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            modifier = Modifier.weight(1f)
-        ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
             miniApps.getOrNull(0)?.let {
-                DrawableImage(it.icon, Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(8.dp)))
+                DrawableImage(it.icon, iconTheme, Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(8.dp)))
             }
             miniApps.getOrNull(1)?.let {
-                DrawableImage(it.icon, Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(8.dp)))
+                DrawableImage(it.icon, iconTheme, Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(8.dp)))
             }
         }
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            modifier = Modifier.weight(1f)
-        ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
             miniApps.getOrNull(2)?.let {
-                DrawableImage(it.icon, Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(8.dp)))
+                DrawableImage(it.icon, iconTheme, Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(8.dp)))
             }
             miniApps.getOrNull(3)?.let {
-                DrawableImage(it.icon, Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(8.dp)))
+                DrawableImage(it.icon, iconTheme, Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(8.dp)))
             }
         }
     }
 }
 
 @Composable
-fun DrawableImage(drawable: Drawable, modifier: Modifier = Modifier) {
+fun DrawableImage(
+    drawable: Drawable,
+    iconTheme: IconThemeOption = IconThemeOption.DEFAULT,
+    modifier: Modifier = Modifier
+) {
     val bitmap = remember(drawable) { drawable.toBitmap().asImageBitmap() }
+    val colorFilter = remember(iconTheme) {
+        when (iconTheme) {
+            IconThemeOption.DEFAULT -> null
+            IconThemeOption.MONOCHROME -> ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
+            IconThemeOption.DARK_GLASS -> ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.35f) })
+        }
+    }
     Image(
         bitmap = bitmap,
         contentDescription = null,
+        colorFilter = colorFilter,
+        alpha = if (iconTheme == IconThemeOption.DARK_GLASS) 0.85f else 1f,
         modifier = modifier
     )
 }
