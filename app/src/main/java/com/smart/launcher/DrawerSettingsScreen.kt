@@ -4,10 +4,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -27,13 +30,19 @@ enum class DrawerMode {
 fun DrawerSettingsScreen(
     selectedMode: DrawerMode,
     onModeSelected: (DrawerMode) -> Unit,
+    selectedShape: IconShapeOption,
+    onShapeSelected: (IconShapeOption) -> Unit,
+    iconSizeDp: Float,
+    onIconSizeChange: (Float) -> Unit,
+    hiddenApps: List<AppItem>,
+    onUnhideApp: (AppItem) -> Unit,
     onBack: () -> Unit
 ) {
     Scaffold(
         containerColor = Color.Black,
         topBar = {
             TopAppBar(
-                title = { Text("App drawer layout", color = Color.White) },
+                title = { Text("Launcher settings", color = Color.White) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
@@ -47,38 +56,151 @@ fun DrawerSettingsScreen(
             )
         }
     ) { padding ->
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+            contentPadding = PaddingValues(vertical = 16.dp)
         ) {
-            Text(
-                text = "Choose how apps are organised when you swipe up.",
-                color = Color.White.copy(alpha = 0.65f),
-                fontSize = 14.sp
-            )
+            // 1. App Drawer Layout
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "App drawer layout",
+                        color = Color.White,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        DrawerOptionCard(
+                            title = "Default",
+                            subtitle = "Alphabetical grid",
+                            isSelected = selectedMode == DrawerMode.DEFAULT,
+                            onClick = { onModeSelected(DrawerMode.DEFAULT) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        DrawerOptionCard(
+                            title = "Smart (Beta)",
+                            subtitle = "Category cards",
+                            isSelected = selectedMode == DrawerMode.SMART_BETA,
+                            onClick = { onModeSelected(DrawerMode.SMART_BETA) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
 
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                DrawerOptionCard(
-                    title = "Default",
-                    subtitle = "Alphabetical grid of all apps",
-                    isSelected = selectedMode == DrawerMode.DEFAULT,
-                    onClick = { onModeSelected(DrawerMode.DEFAULT) },
-                    modifier = Modifier.weight(1f)
-                )
+            // 2. Icon Shape & Size
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Color(0xFF141414))
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Text(
+                        text = "Icon shape",
+                        color = Color.White,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        IconShapeOption.entries.forEach { shape ->
+                            val isSelected = selectedShape == shape
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (isSelected) Color.White else Color(0xFF242424))
+                                    .clickable { onShapeSelected(shape) }
+                                    .padding(vertical = 10.dp)
+                            ) {
+                                Text(
+                                    text = shape.label,
+                                    color = if (isSelected) Color.Black else Color.White,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
+                    }
 
-                DrawerOptionCard(
-                    title = "Smart (Beta)",
-                    subtitle = "Auto-grouped category cards",
-                    isSelected = selectedMode == DrawerMode.SMART_BETA,
-                    onClick = { onModeSelected(DrawerMode.SMART_BETA) },
-                    modifier = Modifier.weight(1f)
+                    Text(
+                        text = "Icon size: ${iconSizeDp.toInt()} dp",
+                        color = Color.White,
+                        fontSize = 14.sp
+                    )
+                    Slider(
+                        value = iconSizeDp,
+                        onValueChange = onIconSizeChange,
+                        valueRange = 36f..60f,
+                        colors = SliderDefaults.colors(
+                            thumbColor = Color.White,
+                            activeTrackColor = Color.White,
+                            inactiveTrackColor = Color(0xFF333333)
+                        )
+                    )
+                }
+            }
+
+            // 3. Hidden Apps Section
+            item {
+                Text(
+                    text = "Hidden apps (${hiddenApps.size})",
+                    color = Color.White,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold
                 )
+            }
+
+            if (hiddenApps.isEmpty()) {
+                item {
+                    Text(
+                        text = "Koi bhi app hidden nahi hai. Kisi app par long-press karke Hide karein.",
+                        color = Color.White.copy(alpha = 0.5f),
+                        fontSize = 13.sp
+                    )
+                }
+            } else {
+                items(hiddenApps, key = { it.packageName }) { app ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color(0xFF161616))
+                            .padding(horizontal = 14.dp, vertical = 12.dp)
+                    ) {
+                        DrawableImage(
+                            drawable = app.icon,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(selectedShape.cornerRadiusDp.dp))
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = app.label,
+                            color = Color.White,
+                            fontSize = 15.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(onClick = { onUnhideApp(app) }) {
+                            Icon(
+                                imageVector = Icons.Default.Visibility,
+                                contentDescription = "Unhide",
+                                tint = Color.White
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -110,7 +232,7 @@ private fun DrawerOptionCard(
             Text(
                 text = title,
                 color = Color.White,
-                fontSize = 16.sp,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold
             )
             if (isSelected) {
@@ -122,12 +244,11 @@ private fun DrawerOptionCard(
                 )
             }
         }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = subtitle,
             color = Color.White.copy(alpha = 0.6f),
-            fontSize = 13.sp,
-            lineHeight = 18.sp
+            fontSize = 12.sp
         )
     }
 }
