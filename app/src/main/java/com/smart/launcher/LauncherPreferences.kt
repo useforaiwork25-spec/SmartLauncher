@@ -8,6 +8,12 @@ enum class IconShapeOption(val label: String, val cornerRadiusDp: Int) {
     CIRCLE("Circle", 50)
 }
 
+enum class IconThemeOption(val label: String) {
+    DEFAULT("Default"),
+    DARK_GLASS("Glass"),
+    MONOCHROME("Mono")
+}
+
 class LauncherPreferences(context: Context) {
     private val prefs = context.getSharedPreferences("smart_launcher_prefs", Context.MODE_PRIVATE)
 
@@ -31,7 +37,39 @@ class LauncherPreferences(context: Context) {
         }
         set(value) = prefs.edit().putString("icon_shape", value.name).apply()
 
+    var iconTheme: IconThemeOption
+        get() {
+            val name = prefs.getString("icon_theme", IconThemeOption.DEFAULT.name)
+            return runCatching { IconThemeOption.valueOf(name ?: IconThemeOption.DEFAULT.name) }
+                .getOrDefault(IconThemeOption.DEFAULT)
+        }
+        set(value) = prefs.edit().putString("icon_theme", value.name).apply()
+
     var iconSizeDp: Float
         get() = prefs.getFloat("icon_size_dp", 48f)
         set(value) = prefs.edit().putFloat("icon_size_dp", value).apply()
+
+    var showLabels: Boolean
+        get() = prefs.getBoolean("show_labels", true)
+        set(value) = prefs.edit().putBoolean("show_labels", value).apply()
+
+    var labelSizeSp: Float
+        get() = prefs.getFloat("label_size_sp", 11f)
+        set(value) = prefs.edit().putFloat("label_size_sp", value).apply()
+
+    var hapticsEnabled: Boolean
+        get() = prefs.getBoolean("haptics_enabled", true)
+        set(value) = prefs.edit().putBoolean("haptics_enabled", value).apply()
+
+    fun getCustomLabel(packageName: String): String? {
+        return prefs.getString("custom_label_$packageName", null)
+    }
+
+    fun setCustomLabel(packageName: String, label: String?) {
+        if (label.isNullOrBlank()) {
+            prefs.edit().remove("custom_label_$packageName").apply()
+        } else {
+            prefs.edit().putString("custom_label_$packageName", label.trim()).apply()
+        }
+    }
 }
