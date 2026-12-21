@@ -10,6 +10,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
@@ -17,13 +18,20 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 
@@ -42,7 +50,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Home screen par system wallpaper dikhane ke liye
         window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
 
         val prefs = LauncherPreferences(this)
@@ -74,17 +81,36 @@ class MainActivity : ComponentActivity() {
                     visibleApps.take(4)
                 }
 
+                // Grid ke upar se swipe karne par bhi drawer khulega
+                val nestedScrollConnection = remember {
+                    object : NestedScrollConnection {
+                        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                            if (!showSettings && selectedAppForMenu == null && !isDrawerOpen) {
+                                if (available.y < -18f) {
+                                    isDrawerOpen = true
+                                    return available
+                                } else if (available.y > 18f) {
+                                    expandNotificationShade()
+                                    return available
+                                }
+                            }
+                            return Offset.Zero
+                        }
+                    }
+                }
+
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(Color.Transparent)
-                        .pointerInput(Unit) {
+                        .nestedScroll(nestedScrollConnection)
+                        .pointerInput(isDrawerOpen, showSettings) {
                             detectVerticalDragGestures { _, dragAmount ->
                                 if (!showSettings && selectedAppForMenu == null) {
-                                    if (dragAmount < -30) isDrawerOpen = true // Swipe Up -> Drawer
-                                    if (dragAmount > 30) {
-                                        if (isDrawerOpen) isDrawerOpen = false // Swipe Down -> Close Drawer
-                                        else expandNotificationShade() // Home par Swipe Down -> Notification Shade
+                                    if (dragAmount < -18f) isDrawerOpen = true
+                                    if (dragAmount > 18f) {
+                                        if (isDrawerOpen) isDrawerOpen = false
+                                        else expandNotificationShade()
                                     }
                                 }
                             }
@@ -127,7 +153,21 @@ class MainActivity : ComponentActivity() {
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(18.dp))
+                        // Chhota Drawer Handle Arrow (Tap ya Swipe Up dono se khulega)
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { isDrawerOpen = true }
+                                .padding(vertical = 6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.KeyboardArrowUp,
+                                contentDescription = "Open App Drawer",
+                                tint = Color.White.copy(alpha = 0.8f),
+                                modifier = Modifier.size(28.dp)
+                            )
+                        }
 
                         // Frosted Glass Bottom Dock
                         Row(
@@ -177,7 +217,7 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
-                    // Settings Screen (Drawer + Icons + Hidden Apps)
+                    // Settings Screen
                     AnimatedVisibility(
                         visible = showSettings,
                         enter = slideInVertically(initialOffsetY = { it }),
